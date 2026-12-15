@@ -11,7 +11,7 @@ param([string]$Version, [switch]$SkipBuild, [switch]$Yes, [string]$Undo)
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $proj = 'src/Acars/Acars.csproj'
 
-function Git { & git @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed." } }
+function Invoke-Git { & git.exe @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed." } }
 function Ask($q) { if (-not $Yes -and (Read-Host "$q [y/N]") -notmatch '^[yY]') { throw 'Cancelled. Nothing was pushed.' } }
 
 try {
@@ -27,19 +27,34 @@ try {
         return
     }
 
-    if (-not $Version) { $Version = Read-Host 'Version to release (for example 0.3.0)' }
+    $projXml = [IO.File]::ReadAllText((Resolve-Path $proj))
+    $cur = if ($projXml -match '<Version>([^<]+)</Version>') { $Matches[1] } else { '?' }
+    $lastTag = (& git describe --tags --abbrev=0 2>$null)
+    Write-Host "Project version: $cur. Last release: $(if ($lastTag) { $lastTag } else { 'none yet' })."
+    if (-not $Version) { $Version = Read-Host 'Version to release' }
     $Version = $Version.TrimStart('v')
     if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.2.3, not '$Version'." }
     $tag = "v$Version"
 
     $branch = (& git rev-parse --abbrev-ref HEAD).Trim()
     if ($branch -ne 'main') { throw "You are on '$branch'. Switch to main first." }
-    Git fetch origin --tags --quiet
+    Invoke-Git fetch origin --tags --quiet
     if (& git tag -l $tag) { throw "Tag $tag already exists. Use -Undo $Version to remove it first." }
     if ([int](& git rev-list --count HEAD..origin/main) -gt 0) { throw 'GitHub has newer commits. Run: git pull' }
 
     if (-not (Select-String -Path CHANGELOG.md -Pattern ('^## ' + [regex]::Escape($Version) + '\b') -Quiet)) {
-        throw "Add a '## $Version' section to CHANGELOG.md first."
+        # No notes written yet: draft them from the commit messages since the last release
+        $range = if ($lastTag) { "$lastTag..HEAD" } else { 'HEAD' }
+        $items = @(& git log $range --no-merges --pretty='- %s') | Where-Object { $_ -and $_ -notmatch '^- (Release v|Initial commit)' }
+        if (-not $items) { $items = @('- Maintenance release.') }
+        Write-Host "`nCHANGELOG.md has no section for $Version. Draft release notes:`n" -ForegroundColor Yellow
+        $items | ForEach-Object { Write-Host "  $_" }
+        Ask "`nAdd this to CHANGELOG.md and use it as the release notes? (n = stop so you can write your own)"
+        $lines = [System.Collections.Generic.List[string]](Get-Content CHANGELOG.md)
+        $at = $lines.FindIndex({ param($l) $l -match '^## ' })
+        if ($at -lt 0) { $at = $lines.Count }
+        $lines.InsertRange($at, [string[]](@("## $Version") + $items + @('')))
+        [IO.File]::WriteAllLines((Resolve-Path CHANGELOG.md), $lines, (New-Object Text.UTF8Encoding $false))
     }
     $xml = [IO.File]::ReadAllText((Resolve-Path $proj))
     if ($xml -notmatch '<Version>([^<]+)</Version>') { throw "No <Version> found in $proj." }
@@ -62,12 +77,12 @@ try {
         $new = [regex]::Replace($xml, '<Version>[^<]+</Version>', "<Version>$Version</Version>")
         [IO.File]::WriteAllText((Resolve-Path $proj), $new, (New-Object Text.UTF8Encoding $false))
     }
-    Git add -A
+    Invoke-Git add -A
     & git diff --cached --quiet
-    if ($LASTEXITCODE -ne 0) { Git commit -m "Release $tag" }
-    Git tag $tag
-    Git push origin main
-    Git push origin $tag
+    if ($LASTEXITCODE -ne 0) { Invoke-Git commit -m "Release $tag" }
+    Invoke-Git tag $tag
+    Invoke-Git push origin main
+    Invoke-Git push origin $tag
 
     $web = (& git remote get-url origin).Trim() -replace '\.git$', '' -replace '^git@github\.com:', 'https://github.com/'
     Write-Host "`nPushed $tag. GitHub is building it now." -ForegroundColor Green

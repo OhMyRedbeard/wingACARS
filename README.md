@@ -25,8 +25,8 @@ Tick "Demo flight" to try it without a simulator or server. Test against a copy 
 
 One-time setup: `setup-repo.bat owner/name` connects the folder to an empty GitHub repository and pushes the code.
 
-To release: add a `## x.y.z` section to `CHANGELOG.md`, then run `release.bat x.y.z`. It test-builds, bumps the version,
-commits, tags and pushes; GitHub builds and publishes the download. `release.bat -Undo x.y.z` removes a bad release.
+To release: run `release.bat x.y.z`. If `CHANGELOG.md` has no `## x.y.z` section it drafts one from your commit messages (edit the file first if you want your own wording). It test-builds, bumps the version,
+commits, tags and pushes; GitHub builds and publishes the download. The pilot guide shipped in each zip is `docs/PILOT-README.md`. `release.bat -Undo x.y.z` removes a bad release.
 
 ## Licence
 
