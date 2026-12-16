@@ -47,6 +47,6 @@ try {
     }
 
     Write-Host "`nDone: https://github.com/$slug" -ForegroundColor Green
-    Write-Host 'Check the Actions tab for a green build, then run release.bat 0.2.0 to publish.'
+    Write-Host 'Check the Actions tab for a green build, then run release.bat x.y.z to publish.'
 }
 catch { Write-Host "`n$($_.Exception.Message)" -ForegroundColor Red; exit 1 }

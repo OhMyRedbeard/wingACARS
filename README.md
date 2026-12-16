@@ -21,6 +21,8 @@ Your key is stored encrypted for your Windows account only. Logs are in `%LOCALA
 
     dotnet run --project src/Acars
 
+Run the tests with `dotnet test tests/Acars.Tests` (they replay real logged flights).
+
 Tick "Demo flight" to try it without a simulator or server. Test against a copy of your site first.
 
 One-time setup: `setup-repo.bat owner/name` connects the folder to an empty GitHub repository and pushes the code.

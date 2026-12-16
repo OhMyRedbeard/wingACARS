@@ -6,12 +6,13 @@ using System.Windows.Threading;
 namespace Acars;
 
 public record Bid(string Label, JsonNode? Flight);
-public record Plane(string Label, int Id);
+public record Plane(string Label, int Id, int SubfleetId = -1);
 
 public partial class MainWindow : Window
 {
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     Api? api; ISim? sim; Flight? flight;
+    List<Plane> allPlanes = new();
     DateTime last, lastReport, lastSave;
     bool sending, demo, simOk;
     DateTime nextTry;
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Log.Init();
+        Bids.SelectionChanged += (_, _) => FilterFleet();
         Title = $"{AppInfo.Name} {AppInfo.Version}";
         var saved = Settings.Load();
         Site.Text = saved.Site;
@@ -69,6 +71,18 @@ public partial class MainWindow : Window
         if (flight == null) ConnectBtn.IsEnabled = true;
     }
 
+    // Only offer aircraft types the selected bid allows (all of them if the bid does not say)
+    void FilterFleet()
+    {
+        if (demo || Bids.SelectedItem is not Bid bid) return;
+        var allowed = (bid.Flight?["subfleets"] as JsonArray)?
+            .Select(x => int.TryParse(x?["id"]?.ToString(), out var i) ? i : -1).Where(i => i >= 0).ToHashSet();
+        var list = allowed is { Count: > 0 } ? allPlanes.Where(p => allowed.Contains(p.SubfleetId)).ToList() : allPlanes;
+        Fleet.ItemsSource = list;
+        Fleet.SelectedIndex = list.Count > 0 ? 0 : -1;
+        if (list.Count == 0) Status.Text = "None of your aircraft are allowed on this bid.";
+    }
+
     async Task ConnectCore()
     {
         demo = Demo.IsChecked == true;
@@ -99,7 +113,7 @@ public partial class MainWindow : Window
                 { Flight.Delete(); saved = null; }
                 catch (Exception ex) { Log.Write("Could not check the saved flight: " + ex.Message); }
                 if (saved != null && MessageBox.Show("Resume the unfinished flight?", "Recovery",
-                        MessageBoxButton.YesNo) == MessageBoxResult.Yes) { Track(saved); return; }
+                        MessageBoxButton.YesNo) == MessageBoxResult.Yes) { saved.Resume(DateTime.UtcNow); Track(saved); return; }
             }
             var bids = await api.Send(HttpMethod.Get, "user/bids");
             Bids.ItemsSource = bids!["data"]!.AsArray().Select(b =>
@@ -108,11 +122,14 @@ public partial class MainWindow : Window
                 return new Bid($"{f["airline"]?["icao"]}{f["flight_number"]}  {f["dpt_airport_id"]} > {f["arr_airport_id"]}", f);
             }).ToList();
             var fleet = await api.Send(HttpMethod.Get, "user/fleet");
-            Fleet.ItemsSource = fleet!["data"]!.AsArray()
-                .SelectMany(sub => sub!["aircraft"]!.AsArray())
-                .Select(a => new Plane($"{a!["registration"]}  {a["name"]}", (int)a["id"]!)).ToList();
+            allPlanes = fleet!["data"]!.AsArray().SelectMany(sub =>
+            {
+                int sid = int.TryParse(sub!["id"]?.ToString(), out var parsed) ? parsed : -1;
+                return sub["aircraft"]!.AsArray().Select(a => new Plane($"{a!["registration"]}  {a["name"]}", (int)a["id"]!, sid));
+            }).ToList();
         }
         Bids.SelectedIndex = 0;
+        if (demo) Fleet.SelectedIndex = 0;
         StartBtn.IsEnabled = Bids.Items.Count > 0;
         Status.Text = Bids.Items.Count > 0 ? "Connected. Pick a bid and aircraft." : "No bids. Book one on the website.";
     }
@@ -235,7 +252,7 @@ public partial class MainWindow : Window
         catch (Exception ex) when (Api.Retryable(ex))
         {
             fails++;
-            double wait = Math.Min(300, 5 * Math.Pow(2, fails - 1)) * (0.8 + Random.Shared.NextDouble() * 0.4);
+            double wait = Math.Min(60, 5 * Math.Pow(2, fails - 1)) * (0.8 + Random.Shared.NextDouble() * 0.4);
             nextTry = DateTime.UtcNow.AddSeconds(wait);
             Log.Write($"Server unreachable ({ex.Message}). {f.Pending.Count} queued, retry in {wait:F0}s");
             Status.Text = $"Server unreachable. {f.Pending.Count} reports queued, retrying.";

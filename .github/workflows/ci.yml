@@ -12,3 +12,4 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet build src/Acars/Acars.csproj -c Release
+      - run: dotnet test tests/Acars.Tests -c Release

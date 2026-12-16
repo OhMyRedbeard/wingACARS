@@ -22,9 +22,10 @@ public class Flight
     public string? PendingStatus { get; set; }
     public DateTime? BlockOff { get; set; }
     public DateTime? BlockOn { get; set; }
+    public DateTime? LastSeen { get; set; }
     public List<Position> Pending { get; set; } = new();
 
-    double airborne, onGround, stopped;
+    double airborne, onGround, stopped, airborneRun;
     int touchVs, lastVs;
     double fuelFlat, candT;
     string? cand;
@@ -34,6 +35,7 @@ public class Flight
     {
         var before = Phase;
         if (t.Paused || Phase == "Arrived") return false;
+        if (t.OnGround) airborneRun = 0;
         if (Lat is double a && Lon is double o)
         {
             double x = (t.Lon - o) * Math.Cos(a * Math.PI / 180), y = t.Lat - a;
@@ -46,7 +48,8 @@ public class Flight
 
         if (!t.OnGround)
         {
-            airborne += dt; onGround = 0; lastVs = (int)t.VsFpm;
+            airborne += dt; airborneRun += dt; onGround = 0; lastVs = (int)t.VsFpm;
+            if (airborneRun >= 10) touchVs = 0;   // flying again: forget earlier ground contacts
             if (t.AglFt > 50)
             {
                 // A new phase must hold for 15 s (2 s after takeoff) so it cannot flicker
@@ -84,8 +87,20 @@ public class Flight
     static readonly string Dir = AppInfo.DataDir;
     static readonly string FilePath = Path.Combine(Dir, "flight.json");
 
+    // After a crash: credit the time the app was closed if it was short (the sim was most likely still flying)
+    public void Resume(DateTime nowUtc)
+    {
+        if (LastSeen is DateTime seen && Phase != "Boarding" && Phase != "Arrived")
+        {
+            double gap = (nowUtc - seen).TotalSeconds;
+            if (gap > 0 && gap <= 600) Seconds += gap;
+        }
+        LastSeen = nowUtc;
+    }
+
     public void Save()
     {
+        LastSeen = DateTime.UtcNow;
         Directory.CreateDirectory(Dir);
         File.WriteAllText(FilePath + ".tmp", JsonSerializer.Serialize(this));
         File.Move(FilePath + ".tmp", FilePath, true);

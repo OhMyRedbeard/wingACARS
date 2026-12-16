@@ -25,7 +25,10 @@ public static class UpdateCheck
         if (AppInfo.Repo == "") return null;
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"WingACARS/{AppInfo.Version}");
-        var j = JsonNode.Parse(await http.GetStringAsync($"https://api.github.com/repos/{AppInfo.Repo}/releases/latest"));
+        using var res = await http.GetAsync($"https://api.github.com/repos/{AppInfo.Repo}/releases/latest");
+        if (res.StatusCode == System.Net.HttpStatusCode.NotFound) return null;   // private repo or no release yet
+        res.EnsureSuccessStatusCode();
+        var j = JsonNode.Parse(await res.Content.ReadAsStringAsync());
         var tag = j?["tag_name"]?.ToString();
         var url = j?["html_url"]?.ToString();
         return url != null && Version.TryParse(tag?.TrimStart('v'), out var v) && v > AppInfo.Version ? (tag!, url) : null;

@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="src/Acars/Acars.csproj" />
+  <Project Path="tests/Acars.Tests/Acars.Tests.csproj" />
 </Solution>
