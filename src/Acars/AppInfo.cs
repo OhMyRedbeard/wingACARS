@@ -6,7 +6,7 @@ namespace Acars;
 public static class AppInfo
 {
     public const string Name = "WingACARS";
-    public const string Repo = "OhMyRedbeard/wingACARS";   // GitHub "owner/repo". Empty turns the update check off.
+    public static readonly string Repo = "OhMyRedbeard/wingACARS";   // GitHub "owner/repo". Empty turns the update check off.
 
     public static readonly Version Version = new(
         typeof(AppInfo).Assembly.GetName().Version!.Major,

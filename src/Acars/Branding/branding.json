@@ -1,0 +1,18 @@
+{
+  "name": "VINGAR",
+  "tagline": "VIRTUAL AIRLINES  ACARS",
+  "colors": {
+    "background": "#3F3F5F",
+    "surface": "#4A4A6C",
+    "border": "#5D5D82",
+    "field": "#34344E",
+    "text": "#FFFFFF",
+    "mutedText": "#C9CCE0",
+    "accent": "#0099E5",
+    "onAccent": "#0B1A33",
+    "highlight": "#77D0F8",
+    "good": "#5BD39A",
+    "warning": "#F4B740",
+    "idle": "#9A9CB8"
+  }
+}

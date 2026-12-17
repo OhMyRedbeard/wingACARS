@@ -2,10 +2,14 @@ using System.Globalization;
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 namespace Acars;
 
-public record Bid(string Label, JsonNode? Flight);
+public record Bid(string Label, JsonNode? Flight, string Number = "", string Route = "");
+public enum UiState { SignIn, Choose, Tracking, Arrived }
 public record Plane(string Label, int Id, int SubfleetId = -1);
 
 public partial class MainWindow : Window
@@ -18,18 +22,30 @@ public partial class MainWindow : Window
     DateTime nextTry;
     int fails;
     DateTime lastSample;
+    UiState uiState;
+    readonly DispatcherTimer readyTimer = new() { Interval = TimeSpan.FromSeconds(1.5) };
+    double? depLat, depLon;
+    string? depIcao;
 
     public MainWindow()
     {
         InitializeComponent();
         Log.Init();
-        Bids.SelectionChanged += (_, _) => FilterFleet();
-        Title = $"{AppInfo.Name} {AppInfo.Version}";
+        if (Branding.Error != null) Log.Write(Branding.Error);
+        Bids.SelectionChanged += (_, _) => { FilterFleet(); if (Bids.SelectedItem is Bid b) _ = LoadDeparture(b); };
+        BrandName.Text = Branding.Current.Name;
+        BrandTag.Text = Branding.Current.Tagline;
+        Title = $"{Branding.Current.Name} ACARS";
+        FooterText.Text = $"Powered by WingACARS {AppInfo.Version}  |  Uses the FSUIPC Client DLL for .NET by Paul Henty";
+        SetPill(SimDot, SimText, "Muted", "Sim idle");
+        SetPill(SrvDot, SrvText, "Muted", "Signed out");
+        readyTimer.Tick += (_, _) => ReadyTick();
         var saved = Settings.Load();
         Site.Text = saved.Site;
         if (saved.GetKey() is string k) { Key.Password = k; Remember.IsChecked = true; }
         timer.Tick += async (_, _) => await Tick();
         _ = CheckUpdate();
+        ShowState(UiState.SignIn);
     }
 
     async Task CheckUpdate()
@@ -58,7 +74,7 @@ public partial class MainWindow : Window
             Log.Write("ERROR " + ex); Status.Text = ex.Message;
             if (flight != null && !timer.IsEnabled)   // a stopped timer means a cancel or submit failed
             {
-                timer.Start(); CancelBtn.IsEnabled = true;
+                timer.Start(); CancelEnabled = true;
                 SubmitBtn.IsEnabled = flight.Phase == "Arrived";
             }
         }
@@ -89,7 +105,7 @@ public partial class MainWindow : Window
         Log.Write($"Connect clicked. demo={demo} site={Site.Text}");
         if (demo)
         {
-            Bids.ItemsSource = new[] { new Bid("DEMO1  KAUS > KDEM", null) };
+            Bids.ItemsSource = new[] { new Bid("DEMO1  KAUS > KDEM", null, "DEMO1", "KAUS to KDEM") };
             Fleet.ItemsSource = new[] { new Plane("Demo aircraft", 0) };
         }
         else
@@ -115,11 +131,13 @@ public partial class MainWindow : Window
                 if (saved != null && MessageBox.Show("Resume the unfinished flight?", "Recovery",
                         MessageBoxButton.YesNo) == MessageBoxResult.Yes) { saved.Resume(DateTime.UtcNow); Track(saved); return; }
             }
+            sim ??= new FsuipcSim();
             var bids = await api.Send(HttpMethod.Get, "user/bids");
             Bids.ItemsSource = bids!["data"]!.AsArray().Select(b =>
             {
                 var f = b!["flight"] ?? b;
-                return new Bid($"{f["airline"]?["icao"]}{f["flight_number"]}  {f["dpt_airport_id"]} > {f["arr_airport_id"]}", f);
+                string num = $"{f["airline"]?["icao"]}{f["flight_number"]}";
+                return new Bid($"{num}  {f["dpt_airport_id"]} > {f["arr_airport_id"]}", f, num, $"{f["dpt_airport_id"]} to {f["arr_airport_id"]}");
             }).ToList();
             var fleet = await api.Send(HttpMethod.Get, "user/fleet");
             allPlanes = fleet!["data"]!.AsArray().SelectMany(sub =>
@@ -129,16 +147,24 @@ public partial class MainWindow : Window
             }).ToList();
         }
         Bids.SelectedIndex = 0;
-        if (demo) Fleet.SelectedIndex = 0;
-        StartBtn.IsEnabled = Bids.Items.Count > 0;
-        Status.Text = Bids.Items.Count > 0 ? "Connected. Pick a bid and aircraft." : "No bids. Book one on the website.";
+        if (demo)
+        {
+            Fleet.SelectedIndex = 0;
+            SetPill(SimDot, SimText, "Good", "Demo sim");
+            SetPill(SrvDot, SrvText, "Muted", "Demo mode");
+            Chk(ChkSim, true, "Demo"); Chk(ChkPark, true, "Demo"); Chk(ChkFuel, true, "Demo"); Chk(ChkDep, true, "Demo");
+        }
+        else SetPill(SrvDot, SrvText, "Good", "Server online");
+        StartBtn.IsEnabled = demo && Bids.Items.Count > 0;   // for a real flight the checklist decides
+        ShowState(UiState.Choose);
+        Status.Text = Bids.Items.Count > 0 ? "Connected. Pick a bid and an aircraft." : "No bids. Book one on the website.";
     }
 
     async void Start_Click(object s, RoutedEventArgs e) => await Run(async () =>
     {
         if (Bids.SelectedItem is not Bid bid || Fleet.SelectedItem is not Plane plane)
             throw new InvalidOperationException("Pick a bid and an aircraft.");
-        sim = demo ? new DemoSim() : new FsuipcSim();
+        sim = demo ? new DemoSim() : sim ?? new FsuipcSim();
         var t = sim.Read() ?? throw new InvalidOperationException("Simulator not found. Check FSUIPC7 or XPUIPC.");
         if (!t.OnGround || t.GsKt > 1 || t.FuelLb <= 0)
             throw new InvalidOperationException("Start stopped on the ground with fuel loaded.");
@@ -182,8 +208,9 @@ public partial class MainWindow : Window
         if (!demo) f.Save();
         last = DateTime.UtcNow;
         StartBtn.IsEnabled = ConnectBtn.IsEnabled = false;
-        CancelBtn.IsEnabled = true;
+        CancelEnabled = true;
         Status.Text = "Tracking.";
+        ShowState(UiState.Tracking);
         timer.Start();
     }
 
@@ -198,22 +225,20 @@ public partial class MainWindow : Window
         {
             if (simOk) Log.Write("Simulator connection LOST");
             simOk = false;
+            SetPill(SimDot, SimText, "Warn", "Sim not found");
             Status.Text = "Simulator connection lost. Retrying."; return;
         }
         if (!simOk) Log.Write("Simulator connection OK");
         simOk = true;
+        SetPill(SimDot, SimText, "Good", demo ? "Demo sim" : "Sim connected");
         bool changed = f.Update(t, dt);
-        Phase.Text = f.Phase;
+        UpdateTiles(f, t);
         string snap = $"{f.Phase} alt={t.AltFt:F0} agl={t.AglFt:F0} gs={t.GsKt:F0} vs={t.VsFpm:F0} fuel={t.FuelLb:F0} " +
                       $"gnd={t.OnGround} eng={t.Engines} pause={t.Paused} lat={t.Lat:F4} lon={t.Lon:F4} " +
                       $"dist={f.Distance:F1} time={f.Seconds:F0} pending={f.Pending.Count} raw={t.Raw}";
         if (changed) Log.Write("PHASE CHANGE -> " + snap);
         if (changed && f.Phase == "Landed") Log.Write($"TOUCHDOWN ours={f.LandingRate} fpm, sim offset 0x030C={t.SimTdFpm:F0} fpm");
         else if ((now - lastSample).TotalSeconds >= 5) { lastSample = now; Log.Write("sample " + snap); }
-        Data.Text = $"ALT {t.AltFt,7:N0} ft   GS {t.GsKt,4:N0} kt   HDG {t.Hdg:000}\n" +
-                    $"LAT {t.Lat,9:F4}   LON {t.Lon,10:F4}\n" +
-                    $"FUEL {t.FuelLb,6:N0} lb   TIME {TimeSpan.FromSeconds(f.Seconds):hh\\:mm\\:ss}\n" +
-                    $"DIST {f.Distance:N1} nm   LANDING {(f.LandingRate < 0 ? f.LandingRate + " fpm" : "--")}";
         SubmitBtn.IsEnabled = f.Phase == "Arrived";
         if (demo) return;
 
@@ -247,6 +272,7 @@ public partial class MainWindow : Window
             }
             if (fails > 0) Log.Write("Server reachable again");
             fails = 0;
+            SetPill(SrvDot, SrvText, "Good", "Server online");
             Status.Text = "Tracking. Server up to date.";
         }
         catch (Exception ex) when (Api.Retryable(ex))
@@ -255,6 +281,7 @@ public partial class MainWindow : Window
             double wait = Math.Min(60, 5 * Math.Pow(2, fails - 1)) * (0.8 + Random.Shared.NextDouble() * 0.4);
             nextTry = DateTime.UtcNow.AddSeconds(wait);
             Log.Write($"Server unreachable ({ex.Message}). {f.Pending.Count} queued, retry in {wait:F0}s");
+            SetPill(SrvDot, SrvText, "Warn", "Server unreachable");
             Status.Text = $"Server unreachable. {f.Pending.Count} reports queued, retrying.";
         }
         catch (HttpRequestException ex)
@@ -296,7 +323,7 @@ public partial class MainWindow : Window
     {
         var f = flight!;
         Log.Write($"Submit: time={f.Seconds:F0}s dist={f.Distance:F1} fuelUsed={f.FuelUsed:F0} landing={f.LandingRate}");
-        SubmitBtn.IsEnabled = CancelBtn.IsEnabled = false;
+        SubmitBtn.IsEnabled = CancelEnabled = false;
         timer.Stop();
         while (sending) await Task.Delay(50);   // let an in-flight position report finish
         if (!demo)
@@ -329,7 +356,7 @@ public partial class MainWindow : Window
     async void Cancel_Click(object s, RoutedEventArgs e) => await Run(async () =>
     {
         if (MessageBox.Show("Cancel this flight?", "Cancel", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-        CancelBtn.IsEnabled = SubmitBtn.IsEnabled = false;
+        CancelEnabled = SubmitBtn.IsEnabled = false;
         timer.Stop();
         while (sending) await Task.Delay(50);
         if (!demo) await api!.Send(HttpMethod.Delete, $"pireps/{flight!.PirepId}/cancel");
@@ -346,6 +373,97 @@ public partial class MainWindow : Window
         return n != null && double.TryParse(n.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 ? v : null;
     }
 
+    bool CancelEnabled { set { CancelBtn.IsEnabled = value; CancelBtn2.IsEnabled = value; } }
+
+    void SetPill(Ellipse dot, TextBlock text, string brushKey, string label)
+    {
+        if (text.Text == label) return;
+        dot.Fill = (Brush)FindResource(brushKey == "Muted" ? "Idle" : brushKey);   // neutral dot is dimmer than text
+        text.Text = label;
+    }
+
+    void Chk(TextBlock tb, bool? ok, string text)
+    {
+        tb.Text = text;
+        tb.Foreground = (Brush)FindResource(ok == true ? "Good" : ok == false ? "Warn" : "Muted");
+    }
+
+    void ShowState(UiState st)
+    {
+        uiState = st;
+        PanelSignIn.Visibility = st == UiState.SignIn ? Visibility.Visible : Visibility.Collapsed;
+        PanelChoose.Visibility = st == UiState.Choose ? Visibility.Visible : Visibility.Collapsed;
+        PanelTrack.Visibility = st == UiState.Tracking ? Visibility.Visible : Visibility.Collapsed;
+        PanelArrived.Visibility = st == UiState.Arrived ? Visibility.Visible : Visibility.Collapsed;
+        if (st == UiState.Choose && !demo) { readyTimer.Start(); ReadyTick(); } else readyTimer.Stop();
+    }
+
+    // The live numbers on the tracking screen, and the switch to the arrived screen
+    void UpdateTiles(Flight f, Telemetry t)
+    {
+        Phase.Text = f.Phase.ToUpperInvariant();
+        foreach (TextBlock tb in PhaseStrip.Children)
+        {
+            bool now = tb.Text == f.Phase;
+            tb.FontWeight = now ? FontWeights.Bold : FontWeights.Normal;
+            tb.Foreground = (Brush)FindResource(now ? "Text" : "Muted");
+        }
+        ValAlt.Text = $"{t.AltFt:N0} ft";
+        ValGs.Text = $"{t.GsKt:N0} kt";
+        ValVs.Text = $"{t.VsFpm:+#,0;-#,0;0} fpm";
+        ValFuel.Text = $"{t.FuelLb:N0} lb";
+        ValTime.Text = TimeSpan.FromSeconds(f.Seconds).ToString(@"hh\:mm\:ss");
+        ValDist.Text = $"{f.Distance:N1} nm";
+        if (f.Phase == "Arrived" && uiState != UiState.Arrived)
+        {
+            SumTime.Text = $"{Math.Round(f.Seconds / 60)} min";
+            SumDist.Text = $"{f.Distance:N1} nm";
+            SumFuel.Text = $"{f.FuelUsed:N0} lb";
+            SumLanding.Text = f.LandingRate < 0 ? $"{f.LandingRate} fpm" : "-";
+            SumOff.Text = f.BlockOff?.ToString("HH:mm") + " UTC";
+            SumOn.Text = f.BlockOn?.ToString("HH:mm") + " UTC";
+            ShowState(UiState.Arrived);
+        }
+    }
+
+    // While choosing a flight: show whether the sim is ready, and only then allow Start
+    void ReadyTick()
+    {
+        if (uiState != UiState.Choose || demo || sim == null) return;
+        var t = sim.Read();
+        bool up = t != null;
+        SetPill(SimDot, SimText, up ? "Good" : "Warn", up ? "Sim connected" : "Sim not found");
+        Chk(ChkSim, up, up ? "Ready" : "Not found");
+        bool parked = t != null && t.OnGround && t.GsKt <= 1;
+        Chk(ChkPark, t == null ? null : parked, t == null ? "-" : parked ? "Ready" : "Moving or airborne");
+        Chk(ChkFuel, t == null ? null : t.FuelLb > 0, t == null ? "-" : $"{t.FuelLb:N0} lb");
+        bool? near = null;
+        string depText = "-";
+        if (t != null && depLat is double la && depLon is double lo)
+        {
+            double nm = Math.Sqrt(Math.Pow((t.Lon - lo) * Math.Cos(la * Math.PI / 180), 2) + Math.Pow(t.Lat - la, 2)) * 60;
+            near = nm <= 5;
+            depText = $"{depIcao}, {nm:F1} nm";
+        }
+        else if (t != null) depText = "Checking";
+        Chk(ChkDep, near, depText);
+        StartBtn.IsEnabled = t != null && parked && t.FuelLb > 0 && near != false
+                             && Bids.SelectedItem != null && Fleet.SelectedItem != null;
+    }
+
+    async Task LoadDeparture(Bid bid)
+    {
+        depLat = depLon = null; depIcao = null;
+        if (demo || api == null || bid.Flight == null) return;
+        string icao = bid.Flight["dpt_airport_id"]?.ToString() ?? "";
+        try
+        {
+            var ap = await api.Send(HttpMethod.Get, $"airports/{icao}");
+            depLat = Dbl(ap?["data"]?["lat"]); depLon = Dbl(ap?["data"]?["lon"]); depIcao = icao;
+        }
+        catch (Exception ex) { Log.Write("Departure lookup failed: " + ex.Message); }
+    }
+
     void OpenLogs_Click(object s, RoutedEventArgs e) =>
         System.Diagnostics.Process.Start("explorer.exe", Log.Folder);
 
@@ -355,9 +473,11 @@ public partial class MainWindow : Window
         timer.Stop();
         if (!demo) Flight.Delete();
         flight = null; sim = null;
-        SubmitBtn.IsEnabled = CancelBtn.IsEnabled = StartBtn.IsEnabled = false;
+        SubmitBtn.IsEnabled = CancelEnabled = StartBtn.IsEnabled = false;
         ConnectBtn.IsEnabled = true;
-        Phase.Text = "Not tracking";
+        Phase.Text = "";
+        SetPill(SimDot, SimText, "Muted", "Sim idle");
+        ShowState(UiState.SignIn);
         Status.Text = message;
     }
 }

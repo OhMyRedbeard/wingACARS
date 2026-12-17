@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+- New window: sign in, choose flight, live tracking and arrival summary, in your airline's colours.
+- A "Before you start" checklist shows whether the sim is connected, you are parked, fuel is loaded and you are at the departure airport. Start only unlocks when it passes.
+- Sim and server status dots in the header, live readouts, and a review screen before Submit PIREP.
+- Branding lives in one folder (`src/Acars/Branding`): other airlines change the name, logo and colours and rebuild.
+
 ## 0.3.1
 - Landing rate now forgets earlier touch-and-goes and go-arounds: only the hardest contact of the final landing counts.
 - If the app is closed mid-flight for under 10 minutes, that time is credited as flight time on resume.

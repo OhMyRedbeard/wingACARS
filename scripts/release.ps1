@@ -16,6 +16,8 @@ function Ask($q) { if (-not $Yes -and (Read-Host "$q [y/N]") -notmatch '^[yY]') 
 
 try {
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'Git is not installed (winget install Git.Git).' }
+    & git rev-parse --is-inside-work-tree 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'This folder is not a Git repository (no .git folder). Run release.bat from your original WingACARS folder, or from a fresh clone of the GitHub repository.' }
 
     if ($Undo) {
         $tag = 'v' + $Undo.TrimStart('v')
