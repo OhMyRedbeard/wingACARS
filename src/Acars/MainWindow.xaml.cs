@@ -17,7 +17,8 @@ public partial class MainWindow : Window
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     Api? api; ISim? sim; Flight? flight;
     List<Plane> allPlanes = new();
-    DateTime last, lastReport, lastSave;
+    DateTime last, lastSave;
+    readonly PositionPolicy policy = new();
     bool sending, demo, simOk;
     DateTime nextTry;
     int fails;
@@ -207,6 +208,7 @@ public partial class MainWindow : Window
         sim ??= new FsuipcSim();
         if (!demo) f.Save();
         last = DateTime.UtcNow;
+        policy.Reset();
         StartBtn.IsEnabled = ConnectBtn.IsEnabled = false;
         CancelEnabled = true;
         Status.Text = "Tracking.";
@@ -242,9 +244,9 @@ public partial class MainWindow : Window
         SubmitBtn.IsEnabled = f.Phase == "Arrived";
         if (demo) return;
 
-        if (changed || (f.Phase != "Arrived" && (now - lastReport).TotalSeconds >= 10))
+        if (changed || (f.Phase != "Arrived" && policy.ShouldReport(t, now)))
         {
-            lastReport = now;
+            policy.Mark(t, now);
             f.Pending.Add(new(NewId(), t.Lat, t.Lon, (int)Math.Round(t.AltFt),
                 (int)t.Hdg, (int)t.GsKt, (int)t.VsFpm, (int)t.FuelLb,
                 now.ToString("yyyy-MM-ddTHH:mm:ssZ"), ++f.Seq));

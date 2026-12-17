@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.1
+- Smoother flight tracks when the simulator runs faster than real time: a position is also sent once the aircraft has moved a nautical mile, not only every 10 seconds.
+
 ## 0.4.0
 - New window: sign in, choose flight, live tracking and arrival summary, in your airline's colours.
 - A "Before you start" checklist shows whether the sim is connected, you are parked, fuel is loaded and you are at the departure airport. Start only unlocks when it passes.
