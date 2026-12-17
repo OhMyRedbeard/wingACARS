@@ -133,23 +133,12 @@ public partial class MainWindow : Window
                         MessageBoxButton.YesNo) == MessageBoxResult.Yes) { saved.Resume(DateTime.UtcNow); Track(saved); return; }
             }
             sim ??= new FsuipcSim();
-            var bids = await api.Send(HttpMethod.Get, "user/bids");
-            Bids.ItemsSource = bids!["data"]!.AsArray().Select(b =>
-            {
-                var f = b!["flight"] ?? b;
-                string num = $"{f["airline"]?["icao"]}{f["flight_number"]}";
-                return new Bid($"{num}  {f["dpt_airport_id"]} > {f["arr_airport_id"]}", f, num, $"{f["dpt_airport_id"]} to {f["arr_airport_id"]}");
-            }).ToList();
-            var fleet = await api.Send(HttpMethod.Get, "user/fleet");
-            allPlanes = fleet!["data"]!.AsArray().SelectMany(sub =>
-            {
-                int sid = int.TryParse(sub!["id"]?.ToString(), out var parsed) ? parsed : -1;
-                return sub["aircraft"]!.AsArray().Select(a => new Plane($"{a!["registration"]}  {a["name"]}", (int)a["id"]!, sid));
-            }).ToList();
+            await LoadBids();
         }
-        Bids.SelectedIndex = 0;
         if (demo)
         {
+            Bids.SelectedIndex = 0;
+            NoBids.Visibility = Visibility.Collapsed;
             Fleet.SelectedIndex = 0;
             SetPill(SimDot, SimText, "Good", "Demo sim");
             SetPill(SrvDot, SrvText, "Muted", "Demo mode");
@@ -158,7 +147,44 @@ public partial class MainWindow : Window
         else SetPill(SrvDot, SrvText, "Good", "Server online");
         StartBtn.IsEnabled = demo && Bids.Items.Count > 0;   // for a real flight the checklist decides
         ShowState(UiState.Choose);
-        Status.Text = Bids.Items.Count > 0 ? "Connected. Pick a bid and an aircraft." : "No bids. Book one on the website.";
+        if (demo) Status.Text = "Connected (demo). Pick a bid and an aircraft.";
+    }
+
+    // Fetches the pilot's bids and the aircraft they may fly. Used after signing in and by the Refresh buttons.
+    async Task LoadBids()
+    {
+        string? previous = (Bids.SelectedItem as Bid)?.Flight?["id"]?.ToString();
+        var bids = await api!.Send(HttpMethod.Get, "user/bids");
+        var list = bids!["data"]!.AsArray().Select(b =>
+        {
+            var f = b!["flight"] ?? b;
+            string num = $"{f["airline"]?["icao"]}{f["flight_number"]}";
+            return new Bid($"{num}  {f["dpt_airport_id"]} > {f["arr_airport_id"]}", f, num, $"{f["dpt_airport_id"]} to {f["arr_airport_id"]}");
+        }).ToList();
+        var fleet = await api.Send(HttpMethod.Get, "user/fleet");
+        allPlanes = fleet!["data"]!.AsArray().SelectMany(sub =>
+        {
+            int sid = int.TryParse(sub!["id"]?.ToString(), out var parsed) ? parsed : -1;
+            return sub["aircraft"]!.AsArray().Select(a => new Plane($"{a!["registration"]}  {a["name"]}", (int)a["id"]!, sid));
+        }).ToList();
+
+        Bids.ItemsSource = list;
+        NoBids.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (list.Count == 0) Fleet.ItemsSource = null;
+        int keep = list.FindIndex(b => previous != null && b.Flight?["id"]?.ToString() == previous);
+        Bids.SelectedIndex = list.Count == 0 ? -1 : Math.Max(keep, 0);
+        Log.Write($"Loaded {list.Count} bids and {allPlanes.Count} aircraft.");
+        Status.Text = list.Count > 0 ? "Pick a bid and an aircraft."
+            : "You have no bids yet. Book a flight on your airline's website, then press Fetch bids.";
+    }
+
+    async void Refresh_Click(object s, RoutedEventArgs e)
+    {
+        if (demo || api == null) return;
+        RefreshBtn.IsEnabled = FetchBtn.IsEnabled = false;
+        Status.Text = "Fetching bids...";
+        await Run(LoadBids);
+        RefreshBtn.IsEnabled = FetchBtn.IsEnabled = true;
     }
 
     async void Start_Click(object s, RoutedEventArgs e) => await Run(async () =>

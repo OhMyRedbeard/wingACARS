@@ -50,7 +50,18 @@
       <DockPanel x:Name="PanelChoose" Visibility="Collapsed" LastChildFill="False">
         <Button x:Name="StartBtn" DockPanel.Dock="Bottom" Content="Start flight" Style="{StaticResource Primary}" IsEnabled="False" Click="Start_Click"/>
         <StackPanel DockPanel.Dock="Top">
-          <TextBlock Text="YOUR BIDS" Style="{StaticResource Label}"/>
+          <Grid>
+            <TextBlock Text="YOUR BIDS" Style="{StaticResource Label}"/>
+            <Button x:Name="RefreshBtn" Content="Refresh" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Highlight}"
+                    HorizontalAlignment="Right" Padding="8,0" FontSize="12" Click="Refresh_Click"/>
+          </Grid>
+          <Border x:Name="NoBids" Style="{StaticResource Card}" Visibility="Collapsed" Margin="0,0,0,10">
+            <StackPanel>
+              <TextBlock Text="You have no bids yet." FontWeight="SemiBold"/>
+              <TextBlock Text="Book a flight on your airline's website, then fetch your bids." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,12"/>
+              <Button x:Name="FetchBtn" Content="Fetch bids" Style="{StaticResource Primary}" Height="40" Click="Refresh_Click"/>
+            </StackPanel>
+          </Border>
           <ListBox x:Name="Bids" Background="Transparent" BorderThickness="0" MaxHeight="190"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemContainerStyle>

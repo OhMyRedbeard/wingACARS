@@ -16,7 +16,7 @@ WingACARS does not include FSUIPC or XPUIPC. Install them from their own website
 
 1. Run `WingACARS.exe`. Windows may warn that the app is unsigned: choose **More info**, then **Run anyway**.
 2. Enter the website address and your API key. Tick **Remember** to stay signed in on this PC. Click **Connect**.
-3. Pick your bid and the aircraft. Book flights on the website first; WingACARS only lists your existing bids.
+3. Pick your bid and the aircraft. Book flights on the website first; WingACARS only lists your existing bids. Booked one after signing in? Press **Fetch bids** (or **Refresh**).
 4. Load your simulator parked at the departure airport with fuel on board, then check the "Before you start" list. **Start flight** unlocks once everything is ready.
 5. Fly. The window shows the phase of flight and your live numbers.
 6. After landing, taxi in and shut the engines down. **Submit PIREP** lights up. Click it to file the flight.

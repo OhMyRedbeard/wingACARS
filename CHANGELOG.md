@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.2
+- A "Fetch bids" button and a Refresh link on the flight screen: book a flight after signing in, press the button, and carry on without restarting the app.
+
 ## 0.4.1
 - Smoother flight tracks when the simulator runs faster than real time: a position is also sent once the aircraft has moved a nautical mile, not only every 10 seconds.
 
