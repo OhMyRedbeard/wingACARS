@@ -284,9 +284,10 @@ public partial class MainWindow : Window
         if (changed || (f.Phase != "Arrived" && policy.ShouldReport(t, now)))
         {
             policy.Mark(t, now);
-            f.Pending.Add(new(NewId(), t.Lat, t.Lon, (int)Math.Round(t.AltFt),
+            f.Pending.Add(new(NewId(), t.Lat, t.Lon, (int)Math.Round(t.AltFt), (int)Math.Round(t.AglFt),
                 (int)t.Hdg, (int)t.GsKt, (int)t.VsFpm, (int)t.FuelLb,
-                now.ToString("yyyy-MM-ddTHH:mm:ssZ"), ++f.Seq));
+                now.ToString("yyyy-MM-ddTHH:mm:ssZ"), ++f.Seq, f.Status, (int)Math.Round(f.Distance),
+                now.ToString("yyyy-MM-dd HH:mm:ss")));
         }
         if (changed || (now - lastSave).TotalSeconds >= 5) { lastSave = now; f.Save(); }
         if (changed) f.PendingStatus = f.Status;

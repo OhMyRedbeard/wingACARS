@@ -2,8 +2,9 @@ using System.IO;
 using System.Text.Json;
 namespace Acars;
 
-public record Position(string id, double lat, double lon, int altitude, int heading, int gs, int vs, int fuel,
-    string? sim_time = null, int order = 0);
+// One position report, with the field names the phpVMS acars table uses
+public record Position(string id, double lat, double lon, int altitude_msl, int altitude_agl, int heading, int gs, int vs, int fuel,
+    string? sim_time = null, int order = 0, string? status = null, int distance = 0, string? created_at = null);
 
 public class Flight
 {

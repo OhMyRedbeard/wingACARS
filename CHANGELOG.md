@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.4
+- Live map fix: every position report now carries its creation time, its phase of flight, separate sea-level and above-ground altitude, and the distance flown. Before, the site had nothing to tell the newest position from the first, so the live map's marker stayed at the departure airport.
+
 ## 0.4.3
 - The app now waits for a flight to be loaded in the simulator. In a menu or loading screen it shows "No flight loaded", keeps Start locked, and while tracking it pauses instead of using the menu's default position.
 
