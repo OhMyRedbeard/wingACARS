@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     int fails;
     DateTime lastSample;
     UiState uiState;
+    bool menuPaused;
     readonly DispatcherTimer readyTimer = new() { Interval = TimeSpan.FromSeconds(1.5) };
     double? depLat, depLon;
     string? depIcao;
@@ -193,6 +194,7 @@ public partial class MainWindow : Window
             throw new InvalidOperationException("Pick a bid and an aircraft.");
         sim = demo ? new DemoSim() : sim ?? new FsuipcSim();
         var t = sim.Read() ?? throw new InvalidOperationException("Simulator not found. Check FSUIPC7 or XPUIPC.");
+        if (!t.Ready) throw new InvalidOperationException("Load a flight in the simulator first.");
         if (!t.OnGround || t.GsKt > 1 || t.FuelLb <= 0)
             throw new InvalidOperationException("Start stopped on the ground with fuel loaded.");
         if (!demo) await CheckDeparture(bid.Flight!, t);
@@ -258,6 +260,15 @@ public partial class MainWindow : Window
         }
         if (!simOk) Log.Write("Simulator connection OK");
         simOk = true;
+        if (!t.Ready)   // loading a flight or sitting in a menu: the numbers mean nothing, so do not use them
+        {
+            if (!menuPaused) Log.Write("No flight loaded in the simulator. Tracking paused.");
+            menuPaused = true;
+            SetPill(SimDot, SimText, "Warn", "No flight loaded");
+            Status.Text = "The simulator is loading or in a menu. Tracking is paused.";
+            return;
+        }
+        if (menuPaused) { menuPaused = false; Status.Text = "Tracking."; Log.Write("Flight loaded again. Tracking resumed."); }
         SetPill(SimDot, SimText, "Good", demo ? "Demo sim" : "Sim connected");
         bool changed = f.Update(t, dt);
         UpdateTiles(f, t);
@@ -460,22 +471,23 @@ public partial class MainWindow : Window
         if (uiState != UiState.Choose || demo || sim == null) return;
         var t = sim.Read();
         bool up = t != null;
-        SetPill(SimDot, SimText, up ? "Good" : "Warn", up ? "Sim connected" : "Sim not found");
-        Chk(ChkSim, up, up ? "Ready" : "Not found");
-        bool parked = t != null && t.OnGround && t.GsKt <= 1;
-        Chk(ChkPark, t == null ? null : parked, t == null ? "-" : parked ? "Ready" : "Moving or airborne");
-        Chk(ChkFuel, t == null ? null : t.FuelLb > 0, t == null ? "-" : $"{t.FuelLb:N0} lb");
+        bool loaded = t is { Ready: true };
+        SetPill(SimDot, SimText, loaded ? "Good" : "Warn", !up ? "Sim not found" : loaded ? "Sim connected" : "No flight loaded");
+        Chk(ChkSim, loaded, !up ? "Not found" : loaded ? "Ready" : "Load a flight");
+        bool parked = loaded && t!.OnGround && t.GsKt <= 1;
+        Chk(ChkPark, loaded ? parked : null, !loaded ? "-" : parked ? "Ready" : "Moving or airborne");
+        Chk(ChkFuel, loaded ? t!.FuelLb > 0 : null, !loaded ? "-" : $"{t!.FuelLb:N0} lb");
         bool? near = null;
         string depText = "-";
-        if (t != null && depLat is double la && depLon is double lo)
+        if (loaded && depLat is double la && depLon is double lo)
         {
-            double nm = Math.Sqrt(Math.Pow((t.Lon - lo) * Math.Cos(la * Math.PI / 180), 2) + Math.Pow(t.Lat - la, 2)) * 60;
+            double nm = Math.Sqrt(Math.Pow((t!.Lon - lo) * Math.Cos(la * Math.PI / 180), 2) + Math.Pow(t.Lat - la, 2)) * 60;
             near = nm <= 5;
             depText = $"{depIcao}, {nm:F1} nm";
         }
-        else if (t != null) depText = "Checking";
+        else if (loaded) depText = "Checking";
         Chk(ChkDep, near, depText);
-        StartBtn.IsEnabled = t != null && parked && t.FuelLb > 0 && near != false
+        StartBtn.IsEnabled = loaded && parked && t!.FuelLb > 0 && near != false
                              && Bids.SelectedItem != null && Fleet.SelectedItem != null;
     }
 

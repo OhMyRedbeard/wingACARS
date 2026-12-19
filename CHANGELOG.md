@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.3
+- The app now waits for a flight to be loaded in the simulator. In a menu or loading screen it shows "No flight loaded", keeps Start locked, and while tracking it pauses instead of using the menu's default position.
+
 ## 0.4.2
 - A "Fetch bids" button and a Refresh link on the flight screen: book a flight after signing in, press the button, and carry on without restarting the app.
 

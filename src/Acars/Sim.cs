@@ -3,7 +3,7 @@ namespace Acars;
 
 public record Telemetry(double Lat, double Lon, double AltFt, double AglFt, double GsKt,
     double Hdg, double VsFpm, double FuelLb, bool OnGround, bool Engines, bool Paused,
-    double SimTdFpm = 0, string Raw = "");
+    double SimTdFpm = 0, string Raw = "", bool Ready = true);
 
 public interface ISim { Telemetry? Read(); }
 
@@ -16,6 +16,7 @@ public class FsuipcSim : ISim
     readonly Offset<ushort> numEng = new(0x0AEC), onGround = new(0x0366), paused = new(0x0264),
         e1 = new(0x0894), e2 = new(0x092C), e3 = new(0x09C4), e4 = new(0x0A5C);
     bool open;
+    readonly Offset<byte> rdy = new(0x3364);   // "ready to fly": 0 once a flight is loaded, non-zero while loading or in a menu
 
     // Only look at engines the aircraft has (X-Plane 11 reports phantom engines 3 and 4 as running)
     bool EnginesRunning()
@@ -38,7 +39,7 @@ public class FsuipcSim : ISim
                 gs.Value / 65536.0 * 1.943844, hdg.Value * 360.0 / 4294967296.0,
                 vs.Value / 256.0 * 196.8504, fuel.Value, onGround.Value == 1,
                 EnginesRunning(), paused.Value != 0,
-                td.Value / 256.0 * 196.8504, $"{e1.Value}/{e2.Value}/{e3.Value}/{e4.Value} n={numEng.Value}");
+                td.Value / 256.0 * 196.8504, $"{e1.Value}/{e2.Value}/{e3.Value}/{e4.Value} n={numEng.Value} rdy={rdy.Value}", rdy.Value == 0);
         }
         catch (Exception) { FSUIPCConnection.Close(); open = false; return null; }
     }
