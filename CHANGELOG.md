@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+- Clear sign-in errors: a rejected API key, a mistyped or unreachable website, a site that is not phpVMS, a missing key or address, each with what to do next. A missing https:// is added for you.
+- When the website refuses a flight (aircraft not allowed, and so on), its own reason is shown.
+
 ## 0.4.4
 - Live map fix: every position report now carries its creation time, its phase of flight, separate sea-level and above-ground altitude, and the distance flown. Before, the site had nothing to tell the newest position from the first, so the live map's marker stayed at the departure airport.
 

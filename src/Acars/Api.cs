@@ -16,7 +16,7 @@ public class Api
         var uri = new Uri(site.TrimEnd('/') + "/api/");
         bool local = uri.IsLoopback || uri.Host.EndsWith(".test") || uri.Host.EndsWith(".local");
         if (uri.Scheme != "https" && !local)
-            throw new ArgumentException("Site URL must use https (http is allowed only for localhost, .test and .local).");
+            throw new ArgumentException("The website address must start with https:// (plain http works only for local test sites).");
         http.BaseAddress = uri;
         http.DefaultRequestHeaders.Add("X-API-Key", key);
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
@@ -42,7 +42,7 @@ public class Api
         Log.Write($"< {(int)res.StatusCode} {path} {sw.ElapsedMilliseconds} ms, {text.Length} chars"
             + (res.IsSuccessStatusCode ? "" : " response=" + text[..Math.Min(500, text.Length)]));
         if (!res.IsSuccessStatusCode)
-            throw new HttpRequestException($"{(int)res.StatusCode} on {path}: {text[..Math.Min(300, text.Length)]}", null, res.StatusCode);
+            throw new HttpRequestException($"{(int)res.StatusCode} on {path}: {text[..Math.Min(1000, text.Length)]}", null, res.StatusCode);
         return string.IsNullOrWhiteSpace(text) ? null : JsonNode.Parse(text);
     }
 }

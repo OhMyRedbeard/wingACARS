@@ -41,6 +41,12 @@
             <Button x:Name="ConnectBtn" Content="Connect" Style="{StaticResource Primary}" Click="Connect_Click"/>
           </StackPanel>
         </Border>
+        <Border x:Name="ErrorCard" Style="{StaticResource Card}" BorderBrush="{DynamicResource Warn}" Visibility="Collapsed" Margin="0,14,0,0">
+          <StackPanel>
+            <TextBlock Text="Couldn't sign in" FontWeight="SemiBold" Foreground="{DynamicResource Warn}"/>
+            <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Margin="0,4,0,0"/>
+          </StackPanel>
+        </Border>
         <Button x:Name="UpdateBtn" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Highlight}"
                 Visibility="Collapsed" Margin="0,14,0,0" Click="Update_Click"/>
         <CheckBox x:Name="Demo" Content="Demo flight (no simulator, nothing is sent)" Foreground="{DynamicResource Muted}" Margin="0,20,0,0"/>

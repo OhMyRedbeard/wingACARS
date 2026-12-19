@@ -68,12 +68,15 @@ public partial class MainWindow : Window
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo((string)UpdateBtn.Tag) { UseShellExecute = true });
 
     // Every button runs through here so errors reach the screen
-    async Task Run(Func<Task> action)
+    async Task Run(Func<Task> action, Action<string>? show = null)
     {
         try { await action(); }
         catch (Exception ex)
         {
-            Log.Write("ERROR " + ex); Status.Text = ex.Message;
+            Log.Write("ERROR " + ex);
+            string msg = FriendlyError.Describe(ex);
+            Status.Text = msg;
+            show?.Invoke(msg);
             if (flight != null && !timer.IsEnabled)   // a stopped timer means a cancel or submit failed
             {
                 timer.Start(); CancelEnabled = true;
@@ -85,7 +88,13 @@ public partial class MainWindow : Window
     async void Connect_Click(object s, RoutedEventArgs e)
     {
         ConnectBtn.IsEnabled = false;
-        await Run(ConnectCore);
+        ErrorCard.Visibility = Visibility.Collapsed;
+        await Run(ConnectCore, msg =>
+        {
+            ErrorText.Text = msg;
+            ErrorCard.Visibility = Visibility.Visible;
+            Status.Text = "";
+        });
         if (flight == null) ConnectBtn.IsEnabled = true;
     }
 
@@ -112,6 +121,11 @@ public partial class MainWindow : Window
         }
         else
         {
+            if (string.IsNullOrWhiteSpace(Site.Text)) throw new ArgumentException("Enter your airline's website address.");
+            if (string.IsNullOrWhiteSpace(Key.Password)) throw new ArgumentException("Enter your API key. You can copy it from your pilot profile page.");
+            string address = Site.Text.Trim();
+            if (!address.Contains("://")) address = "https://" + address;   // forgive a missing https://
+            Site.Text = address;
             api = new Api(Site.Text, Key.Password);
             new Settings().Save(Site.Text, Remember.IsChecked == true ? Key.Password : null);
             var saved = Flight.Load();
@@ -328,7 +342,7 @@ public partial class MainWindow : Window
         {
             Log.Write("Server rejected an update, dropping it: " + ex.Message);
             f.Pending.Clear(); f.PendingStatus = null;
-            Status.Text = "Server rejected an update: " + ex.Message;
+            Status.Text = "Server rejected an update: " + FriendlyError.Describe(ex);
         }
     }
 
