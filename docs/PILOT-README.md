@@ -30,6 +30,10 @@ Use **Cancel flight** to abandon a flight that you don't want recorded.
 - **"Simulator not found":** make sure FSUIPC7 or XPUIPC is running and the sim has finished loading.
 - **Still stuck:** click **Open log folder** and send your airline's staff the newest log file. The log never contains your API key.
 
+## Settings
+
+The gear in the top right opens the settings menu: light or dark theme, the demo flight (to look around without a simulator), the log folder, and removing your saved API key.
+
 ## Updates
 
 A button appears in the window when a newer version is available. It opens the download page; replace the old `WingACARS.exe` with the new one. Your settings are kept.

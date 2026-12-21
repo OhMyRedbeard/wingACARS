@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         FooterText.Text = $"Powered by WingACARS {AppInfo.Version}  |  Uses the FSUIPC Client DLL for .NET by Paul Henty";
         SetPill(SimDot, SimText, "Muted", "Sim idle");
         SetPill(SrvDot, SrvText, "Muted", "Signed out");
+        ThemeMenu.IsChecked = Branding.IsLight;
         readyTimer.Tick += (_, _) => ReadyTick();
         var saved = Settings.Load();
         Site.Text = saved.Site;
@@ -112,7 +113,7 @@ public partial class MainWindow : Window
 
     async Task ConnectCore()
     {
-        demo = Demo.IsChecked == true;
+        demo = DemoMenu.IsChecked;
         Log.Write($"Connect clicked. demo={demo} site={Site.Text}");
         if (demo)
         {
@@ -127,7 +128,7 @@ public partial class MainWindow : Window
             if (!address.Contains("://")) address = "https://" + address;   // forgive a missing https://
             Site.Text = address;
             api = new Api(Site.Text, Key.Password);
-            new Settings().Save(Site.Text, Remember.IsChecked == true ? Key.Password : null);
+            Settings.Load().Save(Site.Text, Remember.IsChecked == true ? Key.Password : null);
             var saved = Flight.Load();
             if (saved != null && saved.Site == Site.Text)
             {
@@ -431,15 +432,19 @@ public partial class MainWindow : Window
 
     void SetPill(Ellipse dot, TextBlock text, string brushKey, string label)
     {
+        string key = brushKey == "Muted" ? "Idle" : brushKey;   // neutral dot is dimmer than text
+        dot.Tag = key;
         if (text.Text == label) return;
-        dot.Fill = (Brush)FindResource(brushKey == "Muted" ? "Idle" : brushKey);   // neutral dot is dimmer than text
+        dot.Fill = (Brush)FindResource(key);
         text.Text = label;
     }
 
     void Chk(TextBlock tb, bool? ok, string text)
     {
+        string key = ok == true ? "Good" : ok == false ? "Warn" : "Muted";
+        tb.Tag = key;
         tb.Text = text;
-        tb.Foreground = (Brush)FindResource(ok == true ? "Good" : ok == false ? "Warn" : "Muted");
+        tb.Foreground = (Brush)FindResource(key);
     }
 
     void ShowState(UiState st)
@@ -518,6 +523,35 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { Log.Write("Departure lookup failed: " + ex.Message); }
     }
+
+    void Settings_Click(object s, RoutedEventArgs e)
+    {
+        DemoMenu.IsEnabled = uiState == UiState.SignIn;   // changes the next time you press Connect
+        SettingsMenu.PlacementTarget = SettingsBtn;
+        SettingsMenu.IsOpen = true;
+    }
+
+    void Theme_Click(object s, RoutedEventArgs e)
+    {
+        bool light = ThemeMenu.IsChecked;
+        Branding.Apply(Application.Current.Resources, light);
+        Application.Current.ThemeMode = light ? ThemeMode.Light : ThemeMode.Dark;
+        foreach (var dot in new[] { SimDot, SrvDot }) if (dot.Tag is string k) dot.Fill = (Brush)FindResource(k);
+        foreach (var tb in new[] { ChkSim, ChkPark, ChkFuel, ChkDep }) if (tb.Tag is string k) tb.Foreground = (Brush)FindResource(k);
+        Settings.SaveTheme(light);
+    }
+
+    void ForgetKey_Click(object s, RoutedEventArgs e)
+    {
+        Settings.Load().Save(Site.Text, null);
+        Key.Password = "";
+        Remember.IsChecked = false;
+        Status.Text = "The saved API key was removed from this PC.";
+    }
+
+    void About_Click(object s, RoutedEventArgs e) =>
+        MessageBox.Show($"{Branding.Current.Name} ACARS\nPowered by WingACARS {AppInfo.Version} (MIT licence)\n" +
+                        $"Uses the FSUIPC Client DLL for .NET by Paul Henty.\n\nLogs: {Log.Folder}", "About");
 
     void OpenLogs_Click(object s, RoutedEventArgs e) =>
         System.Diagnostics.Process.Start("explorer.exe", Log.Folder);

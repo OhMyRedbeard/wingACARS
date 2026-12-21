@@ -8,7 +8,7 @@
 
     <Grid Grid.Row="0" Margin="0,0,0,18">
       <StackPanel Orientation="Horizontal">
-        <Image Source="/Branding/logo.png" Width="34" Height="34" Margin="0,0,10,0"/>
+        <Border Background="{DynamicResource LogoBg}" CornerRadius="8" Padding="3" Margin="0,0,10,0"><Image Source="/Branding/logo.png" Width="34" Height="34"/></Border>
         <StackPanel VerticalAlignment="Center">
           <TextBlock x:Name="BrandName" FontSize="20" FontWeight="Bold"/>
           <TextBlock x:Name="BrandTag" FontSize="9" Foreground="{DynamicResource Highlight}"/>
@@ -21,6 +21,20 @@
         <Border Style="{StaticResource Pill}"><StackPanel Orientation="Horizontal">
           <Ellipse x:Name="SrvDot" Width="8" Height="8" Margin="0,0,6,0"/>
           <TextBlock x:Name="SrvText" FontSize="12" Foreground="{DynamicResource Muted}"/></StackPanel></Border>
+        <Button x:Name="SettingsBtn" Style="{StaticResource LinkBtn}" Margin="6,0,0,0" Padding="6,4"
+                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Content="&#xE713;" Click="Settings_Click">
+          <Button.ToolTip><ToolTip FontFamily="Segoe UI" FontSize="12" Content="Settings"/></Button.ToolTip>
+          <Button.ContextMenu>
+            <ContextMenu x:Name="SettingsMenu" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+              <MenuItem x:Name="ThemeMenu" Header="Light theme" IsCheckable="True" Click="Theme_Click"/>
+              <MenuItem x:Name="DemoMenu" Header="Demo flight (no simulator, nothing is sent)" IsCheckable="True"/>
+              <MenuItem Header="Open log folder" Click="OpenLogs_Click"/>
+              <MenuItem Header="Forget saved API key" Click="ForgetKey_Click"/>
+              <Separator/>
+              <MenuItem Header="About" Click="About_Click"/>
+            </ContextMenu>
+          </Button.ContextMenu>
+        </Button>
       </StackPanel>
     </Grid>
 
@@ -49,7 +63,7 @@
         </Border>
         <Button x:Name="UpdateBtn" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Highlight}"
                 Visibility="Collapsed" Margin="0,14,0,0" Click="Update_Click"/>
-        <CheckBox x:Name="Demo" Content="Demo flight (no simulator, nothing is sent)" Foreground="{DynamicResource Muted}" Margin="0,20,0,0"/>
+        <TextBlock Text="Want a look around first? Turn on Demo flight in the settings menu (the gear)." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontSize="12" Margin="0,20,0,0"/>
       </StackPanel>
 
       <!-- 2 Choose flight -->
@@ -156,7 +170,6 @@
 
     <StackPanel Grid.Row="2">
       <TextBlock x:Name="Status" TextWrapping="Wrap" MinHeight="34" Margin="0,16,0,8" FontSize="13" Foreground="{DynamicResource Muted}"/>
-      <Button Content="Open log folder" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Padding="0,4" FontSize="11" Click="OpenLogs_Click"/>
       <TextBlock x:Name="FooterText" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/>
     </StackPanel>
   </Grid>

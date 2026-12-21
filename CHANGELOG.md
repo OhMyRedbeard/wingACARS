@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+- Settings menu (the gear in the header): light theme, demo flight, open the log folder, forget the saved API key, about.
+- A light theme, remembered between runs. Airlines can set its colours in `branding.json` (`lightColors`).
+- The demo flight switch and the log folder link moved into the settings menu, so the sign-in screen is simpler.
+
 ## 0.4.5
 - Clear sign-in errors: a rejected API key, a mistyped or unreachable website, a site that is not phpVMS, a missing key or address, each with what to do next. A missing https:// is added for you.
 - When the website refuses a flight (aircraft not allowed, and so on), its own reason is shown.

@@ -9,6 +9,7 @@ public class Settings
 {
     public string Site { get; set; } = "https://";
     public string? Key { get; set; }
+    public bool Light { get; set; }
 
     static readonly string FilePath = Path.Combine(
         AppInfo.DataDir, "settings.json");
@@ -24,6 +25,18 @@ public class Settings
         Site = site;
         Key = key == null ? null : Convert.ToBase64String(
             ProtectedData.Protect(Encoding.UTF8.GetBytes(key), null, DataProtectionScope.CurrentUser));
+        Write();
+    }
+
+    public static void SaveTheme(bool light)
+    {
+        var s = Load();
+        s.Light = light;
+        s.Write();
+    }
+
+    void Write()
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
     }
