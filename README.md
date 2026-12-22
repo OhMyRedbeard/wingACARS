@@ -37,13 +37,13 @@ commits, tags and pushes; GitHub builds and publishes the download. The pilot gu
 Name, logo and colours are in `src/Acars/Branding` (see its README). Change them and rebuild; no code changes needed.
 
 ## AI Use Disclaimer
-**I am a flight simulation enthusiast and website designer *not a software developer***. While I have lots of ideas, I lack the experience and knowledge necessary to create a standalone piece of software. WingACARS code was written by Claude by Anthropic under my direct supervision and direction. I want to be transparent about the division of labor, so I'll provide a brief outline of how the project started and progresses through each step.
+**I am a flight simulation enthusiast and website designer, *not* a software developer.** While I have lots of ideas, I lack the experience and knowledge to create standalone software on my own. WingACARS was coded by Claude, an AI model from Anthropic, under my direction and supervision. In the interest of transparency, here is how the work was divided.
 
-I initially asked Claude to create a basic proof of concept with a detailed description of what I wanted the software to do and what I did *not* want it to do. Claude than wrote the initial program. There have been multiple iterations of this software, most of which required multiple test flights across 4 different simulators. Each testing cycle concluded with me submitting session and flight logs to Claude, offering feedback, reporting bugs, and giving detailed guidance to next steps. Every version of the software was tested on both a live and local dev environment install of PHPVMS7 *by me*. No step concluded or was published without thorough testing _by an actual human_. If something was wrong, Claude was instructed to fix it. AI was never used for testing.
+I began by asking Claude for a basic proof of concept, with a detailed description of what I wanted the software to do and what I *did not* want it to do. Claude then wrote the initial program. Many iterations followed, most requiring multiple test flights. The software has been tested across MSFS 2020/2024 and X-Plane 11/12, with more limited testing on X-Plane 12. After each testing cycle, I gave Claude the session and flight logs, reported bugs, offered feedback and provided detailed guidance on next steps.
 
-This is a _**free**_ project done in my spare time. Payment will _never_ be requested or required. Donations will _never_ be solicited. There will _never_ be a "free" and "premium" tier.
+I personally tested every version against both a live and a local development installation of phpVMS 7. Nothing was considered finished or published until it had been thoroughly tested *by an actual human*, and anything that was wrong went back to Claude to be fixed. All flight testing was done by me, not by AI.
 
-At its core, WingACARS aims to provide my virtual airline and others a free, flexible alternative to paid flight tracking options. As such, requesting even donations would be contrary to the spirit of what WingACARS was created to be.
+This is a ***free*** project, built in my spare time. There will never be a required payment, a request for donations or a "premium" tier. WingACARS exists to give my virtual airline, and others, a free and flexible alternative to paid flight tracking software, and asking for money in any form would run contrary to that.
 
 
 ## Licence
