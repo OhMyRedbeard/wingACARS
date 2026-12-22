@@ -1,5 +1,7 @@
 # WingACARS
 
+[![AI Assisted](https://www.aihonestybadge.com/badges/ai-assisted-small.svg)](https://www.aihonestybadge.com)
+
 A small Windows client that tracks a flight in MSFS or X-Plane and files the PIREP on a phpVMS 7 site.
 It uses only the stock phpVMS 7 API, so no site modules are needed.
 
