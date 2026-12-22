@@ -36,6 +36,16 @@ commits, tags and pushes; GitHub builds and publishes the download. The pilot gu
 
 Name, logo and colours are in `src/Acars/Branding` (see its README). Change them and rebuild; no code changes needed.
 
+## AI Use Disclaimer
+**I am a flight simulation enthusiast and website designer *not a software developer***. While I have lots of ideas, I lack the experience and knowledge necessary to create a standalone piece of software. WingACARS code was written by Claude by Anthropic under my direct supervision and direction. I want to be transparent about the division of labor, so I'll provide a brief outline of how the project started and progresses through each step.
+
+I initially asked Claude to create a basic proof of concept with a detailed description of what I wanted the software to do and what I did *not* want it to do. Claude than wrote the initial program. There have been multiple iterations of this software, most of which required multiple test flights across 4 different simulators. Each testing cycle concluded with me submitting session and flight logs to Claude, offering feedback, reporting bugs, and giving detailed guidance to next steps. Every version of the software was tested in both a live and local dev environment *by me*. No step concluded or was published without thorough testing _by an actual human_. If something was wrong, Claude was instructed to fix it. AI was never used for testing.
+
+This is a _**free**_ project done in my spare time. Payment will _never_ be requested or required. Donations will _never_ be solicited. There will _never_ be a "free" and "premium" tier.
+
+At its core, WingACARS aims to provide my virtual airline and others a free, flexible alternative to paid flight tracking options. As such, requesting even donations would be contrary to the spirit of what WingACARS was created to be.
+
+
 ## Licence
 
 MIT, see `LICENSE`. Third-party components keep their own licences, listed in `THIRD-PARTY-NOTICES.md`.
