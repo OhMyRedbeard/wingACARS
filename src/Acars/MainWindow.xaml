@@ -29,6 +29,7 @@
               <MenuItem x:Name="ThemeMenu" Header="Light theme" IsCheckable="True" Click="Theme_Click"/>
               <MenuItem x:Name="DemoMenu" Header="Demo flight (no simulator, nothing is sent)" IsCheckable="True"/>
               <MenuItem Header="Open log folder" Click="OpenLogs_Click"/>
+              <MenuItem Header="Save problem report..." Click="Report_Click"/>
               <MenuItem Header="Forget saved API key" Click="ForgetKey_Click"/>
               <Separator/>
               <MenuItem Header="About" Click="About_Click"/>
@@ -129,6 +130,7 @@
       <!-- 3 Tracking -->
       <DockPanel x:Name="PanelTrack" Visibility="Collapsed" LastChildFill="False">
         <Button x:Name="CancelBtn" DockPanel.Dock="Bottom" Content="Cancel flight" Style="{StaticResource LinkBtn}" HorizontalAlignment="Center" IsEnabled="False" Click="Cancel_Click" Margin="0,0,0,10"/>
+        <Button x:Name="HoldBtn" DockPanel.Dock="Bottom" Content="Hold flight" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Highlight}" HorizontalAlignment="Center" Click="Hold_Click"/>
         <StackPanel DockPanel.Dock="Top">
           <TextBlock x:Name="Phase" FontSize="44" FontWeight="SemiBold" Foreground="{DynamicResource Highlight}"/>
           <WrapPanel x:Name="PhaseStrip" Margin="0,6,0,18" TextBlock.FontSize="12">
@@ -150,6 +152,7 @@
       <!-- 4 Arrived -->
       <DockPanel x:Name="PanelArrived" Visibility="Collapsed" LastChildFill="False">
         <Button x:Name="CancelBtn2" DockPanel.Dock="Bottom" Content="Cancel flight" Style="{StaticResource LinkBtn}" HorizontalAlignment="Center" IsEnabled="False" Click="Cancel_Click" Margin="0,0,0,10"/>
+        <Button x:Name="HoldBtn2" DockPanel.Dock="Bottom" Content="This isn't the end: hold the flight" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Highlight}" HorizontalAlignment="Center" Click="Hold_Click" Margin="0,0,0,4"/>
         <Button x:Name="SubmitBtn" DockPanel.Dock="Bottom" Content="Submit PIREP" Style="{StaticResource Primary}" IsEnabled="False" Click="Submit_Click" Margin="0,0,0,6"/>
         <StackPanel DockPanel.Dock="Top">
           <TextBlock Text="Arrived" FontSize="40" FontWeight="SemiBold" Foreground="{DynamicResource Good}"/>
@@ -162,6 +165,22 @@
               <Grid Margin="0,6"><TextBlock Text="Landing rate" Foreground="{DynamicResource Muted}"/><TextBlock x:Name="SumLanding" HorizontalAlignment="Right" FontWeight="SemiBold"/></Grid>
               <Grid Margin="0,6"><TextBlock Text="Block off" Foreground="{DynamicResource Muted}"/><TextBlock x:Name="SumOff" HorizontalAlignment="Right" FontWeight="SemiBold"/></Grid>
               <Grid Margin="0,6"><TextBlock Text="Block on" Foreground="{DynamicResource Muted}"/><TextBlock x:Name="SumOn" HorizontalAlignment="Right" FontWeight="SemiBold"/></Grid>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </DockPanel>
+
+      <!-- 5 On hold -->
+      <DockPanel x:Name="PanelHold" Visibility="Collapsed" LastChildFill="False">
+        <Button x:Name="CancelBtn3" DockPanel.Dock="Bottom" Content="Cancel flight" Style="{StaticResource LinkBtn}" HorizontalAlignment="Center" IsEnabled="False" Click="Cancel_Click" Margin="0,0,0,10"/>
+        <Button x:Name="ResumeBtn" DockPanel.Dock="Bottom" Content="Resume flight" Style="{StaticResource Primary}" Click="Resume_Click" Margin="0,0,0,6"/>
+        <StackPanel DockPanel.Dock="Top">
+          <TextBlock Text="ON HOLD" FontSize="44" FontWeight="SemiBold" Foreground="{DynamicResource Warn}"/>
+          <TextBlock Text="Tracking is frozen and your flight is being kept alive. Load your saved flight in the simulator, then press Resume." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,16"/>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="SIMULATOR" Style="{StaticResource Label}"/>
+              <TextBlock x:Name="HoldInfo" TextWrapping="Wrap" Text="Waiting for a loaded flight."/>
             </StackPanel>
           </Border>
         </StackPanel>

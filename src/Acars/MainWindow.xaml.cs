@@ -9,7 +9,7 @@ using System.Windows.Threading;
 namespace Acars;
 
 public record Bid(string Label, JsonNode? Flight, string Number = "", string Route = "");
-public enum UiState { SignIn, Choose, Tracking, Arrived }
+public enum UiState { SignIn, Choose, Tracking, Hold, Arrived }
 public record Plane(string Label, int Id, int SubfleetId = -1);
 
 public partial class MainWindow : Window
@@ -25,6 +25,8 @@ public partial class MainWindow : Window
     DateTime lastSample;
     UiState uiState;
     bool menuPaused;
+    bool reviewing;
+    DateTime lastBeat;
     readonly DispatcherTimer readyTimer = new() { Interval = TimeSpan.FromSeconds(1.5) };
     double? depLat, depLon;
     string? depIcao;
@@ -181,7 +183,7 @@ public partial class MainWindow : Window
         allPlanes = fleet!["data"]!.AsArray().SelectMany(sub =>
         {
             int sid = int.TryParse(sub!["id"]?.ToString(), out var parsed) ? parsed : -1;
-            return sub["aircraft"]!.AsArray().Select(a => new Plane($"{a!["registration"]}  {a["name"]}", (int)a["id"]!, sid));
+            return sub["aircraft"]!.AsArray().Select(a => new Plane($"{a!["registration"]}  {a["name"]}", JsonValues.Int(a["id"], "aircraft id"), sid));
         }).ToList();
 
         Bids.ItemsSource = list;
@@ -223,7 +225,7 @@ public partial class MainWindow : Window
             {
                 var req = new Dictionary<string, object?>
                 {
-                    ["airline_id"] = (int)(b["airline_id"] ?? b["airline"]!["id"])!,
+                    ["airline_id"] = JsonValues.Int(b["airline_id"] ?? b["airline"]?["id"], "airline"),
                     ["aircraft_id"] = plane.Id,
                     ["flight_id"] = b["id"]?.ToString(),
                     ["flight_number"] = b["flight_number"]!.ToString(),
@@ -241,6 +243,7 @@ public partial class MainWindow : Window
                 f.PirepId = res!["data"]!["id"]!.ToString();
             }
             catch { StartBtn.IsEnabled = true; throw; }
+            await LoadArrival(f, bid.Flight!);
         }
         Track(f);
     });
@@ -255,7 +258,7 @@ public partial class MainWindow : Window
         StartBtn.IsEnabled = ConnectBtn.IsEnabled = false;
         CancelEnabled = true;
         Status.Text = "Tracking.";
-        ShowState(UiState.Tracking);
+        ShowState(f.Held ? UiState.Hold : UiState.Tracking);
         timer.Start();
     }
 
@@ -265,6 +268,13 @@ public partial class MainWindow : Window
         var now = DateTime.UtcNow;
         double dt = Math.Min(1, (now - last).TotalSeconds);
         last = now;
+        if (f.Held && !demo && !sending && (now - lastBeat).TotalSeconds >= 240)
+        {
+            // a quiet "still here" so the website does not treat a held flight as abandoned
+            lastBeat = now; sending = true;
+            await Run(() => api!.Send(HttpMethod.Post, $"pireps/{f.PirepId}/update", new { status = (f.Phase is "Arrived" or "Landed") ? "ENR" : f.Status }));
+            sending = false;
+        }
         var t = sim!.Read();
         if (t == null)
         {
@@ -285,8 +295,28 @@ public partial class MainWindow : Window
         }
         if (menuPaused) { menuPaused = false; Status.Text = "Tracking."; Log.Write("Flight loaded again. Tracking resumed."); }
         SetPill(SimDot, SimText, "Good", demo ? "Demo sim" : "Sim connected");
+        if (f.Held)
+        {
+            HoldInfo.Text = $"A flight is loaded. Position {t.Lat:F2}, {t.Lon:F2}. Fuel {t.FuelLb:N0} lb.";
+            if (!demo && (now - lastSave).TotalSeconds >= 5) { lastSave = now; f.Save(); }
+            if (!demo && !sending && now >= nextTry && (f.Pending.Count > 0 || f.PendingStatus != null))
+            {
+                sending = true;
+                await Run(() => Sync(f));
+                sending = false;
+            }
+            return;
+        }
         bool changed = f.Update(t, dt);
         UpdateTiles(f, t);
+        f.AddTrail(t, now);
+        if (f.ReviewReason != null && !reviewing)
+        {
+            reviewing = true;
+            Review(f);
+            reviewing = false;
+            if (f.Held) return;
+        }
         string snap = $"{f.Phase} alt={t.AltFt:F0} agl={t.AglFt:F0} gs={t.GsKt:F0} vs={t.VsFpm:F0} fuel={t.FuelLb:F0} " +
                       $"gnd={t.OnGround} eng={t.Engines} pause={t.Paused} lat={t.Lat:F4} lon={t.Lon:F4} " +
                       $"dist={f.Distance:F1} time={f.Seconds:F0} pending={f.Pending.Count} raw={t.Raw}";
@@ -393,6 +423,7 @@ public partial class MainWindow : Window
                 block_on_time = f.BlockOn?.ToString("yyyy-MM-ddTHH:mm:ssZ"),
                 distance = Math.Round(f.Distance, 1),
                 landing_rate = f.LandingRate < 0 ? f.LandingRate : (int?)null,
+                notes = f.Notes.Count > 0 ? string.Join(" ", f.Notes) : null,
                 source_name = AppInfo.SourceName
             };
             try { await api!.Send(HttpMethod.Post, $"pireps/{f.PirepId}/file", fileBody); }
@@ -428,7 +459,7 @@ public partial class MainWindow : Window
         return n != null && double.TryParse(n.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 ? v : null;
     }
 
-    bool CancelEnabled { set { CancelBtn.IsEnabled = value; CancelBtn2.IsEnabled = value; } }
+    bool CancelEnabled { set { CancelBtn.IsEnabled = value; CancelBtn2.IsEnabled = value; CancelBtn3.IsEnabled = value; } }
 
     void SetPill(Ellipse dot, TextBlock text, string brushKey, string label)
     {
@@ -454,6 +485,7 @@ public partial class MainWindow : Window
         PanelChoose.Visibility = st == UiState.Choose ? Visibility.Visible : Visibility.Collapsed;
         PanelTrack.Visibility = st == UiState.Tracking ? Visibility.Visible : Visibility.Collapsed;
         PanelArrived.Visibility = st == UiState.Arrived ? Visibility.Visible : Visibility.Collapsed;
+        PanelHold.Visibility = st == UiState.Hold ? Visibility.Visible : Visibility.Collapsed;
         if (st == UiState.Choose && !demo) { readyTimer.Start(); ReadyTick(); } else readyTimer.Stop();
     }
 
@@ -524,6 +556,81 @@ public partial class MainWindow : Window
         catch (Exception ex) { Log.Write("Departure lookup failed: " + ex.Message); }
     }
 
+    async Task LoadArrival(Flight f, JsonNode b)
+    {
+        string icao = b["arr_airport_id"]?.ToString() ?? "";
+        try
+        {
+            var ap = await api!.Send(HttpMethod.Get, $"airports/{icao}");
+            f.ArrLat = Dbl(ap?["data"]?["lat"]); f.ArrLon = Dbl(ap?["data"]?["lon"]); f.ArrIcao = icao;
+        }
+        catch (Exception ex) { Log.Write("Arrival airport lookup failed: " + ex.Message); }
+    }
+
+    // The flight stopped somewhere that looks wrong: let the pilot say whether it is really over
+    void Review(Flight f)
+    {
+        timer.Stop();
+        Log.Write("Arrival needs a decision: " + f.ReviewReason);
+        var answer = MessageBox.Show(this,
+            f.ReviewReason + "\n\nYes: the flight is over, finish it.\nNo: the flight is not over. Put it on hold so I can load a saved flight.",
+            "Is the flight over?", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.Yes) f.ConfirmReview();
+        else { f.StartHold(); lastBeat = DateTime.UtcNow; Status.Text = "Flight on hold. Load your saved flight, then press Resume."; ShowState(UiState.Hold); }
+        if (!demo) f.Save();
+        timer.Start();
+    }
+
+    void Hold_Click(object s, RoutedEventArgs e)
+    {
+        if (flight is not { } f) return;
+        f.StartHold();
+        if (!demo) f.Save();
+        lastBeat = DateTime.UtcNow;
+        Log.Write("Flight put on hold.");
+        Status.Text = "Flight on hold. Load your saved flight, then press Resume.";
+        ShowState(UiState.Hold);
+    }
+
+    void Resume_Click(object s, RoutedEventArgs e)
+    {
+        if (flight is not { } f || sim == null) return;
+        var t = sim.Read();
+        if (t == null || !t.Ready) { Status.Text = "Load your saved flight in the simulator first, then press Resume."; return; }
+        timer.Stop();
+        try
+        {
+            var (p, nm, fuelDiff) = f.FindMatch(t);
+            if (p != null)
+            {
+                double mins = (f.Seconds - p.Seconds) / 60;
+                var ask = MessageBox.Show(this,
+                    $"Your flight matches a point {mins:N0} minutes earlier ({nm:F1} nm away).\n\nRoll the time, distance and fuel back to that point and continue?",
+                    "Resume flight", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (ask != MessageBoxResult.Yes) return;
+                f.RollBackTo(p, t);
+                Log.Write($"Resumed from hold, rolled back {mins:F0} min (match {nm:F1} nm, fuel difference {fuelDiff:F0} lb).");
+            }
+            else
+            {
+                string where = f.Trail.Count == 0 ? "There is no saved position to match yet."
+                    : $"This position doesn't match anywhere on your flight so far (the nearest saved point is {nm:N0} nm away).";
+                var ask = MessageBox.Show(this, where + "\n\nContinue anyway? Time, distance and fuel keep counting from here.",
+                    "Resume flight", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (ask != MessageBoxResult.Yes) return;
+                f.ResumeHere(t);
+                Log.Write("Resumed from hold at a new position, no rollback.");
+            }
+            f.PendingStatus = f.Status;
+            if (!demo) f.Save();
+            policy.Reset();
+            last = DateTime.UtcNow;
+            Status.Text = "Tracking resumed.";
+            ShowState(UiState.Tracking);
+        }
+        finally { timer.Start(); }
+    }
+
     void Settings_Click(object s, RoutedEventArgs e)
     {
         DemoMenu.IsEnabled = uiState == UiState.SignIn;   // changes the next time you press Connect
@@ -539,6 +646,44 @@ public partial class MainWindow : Window
         foreach (var dot in new[] { SimDot, SrvDot }) if (dot.Tag is string k) dot.Fill = (Brush)FindResource(k);
         foreach (var tb in new[] { ChkSim, ChkPark, ChkFuel, ChkDep }) if (tb.Tag is string k) tb.Foreground = (Brush)FindResource(k);
         Settings.SaveTheme(light);
+    }
+
+    // Packs the newest logs and basic details into a zip the pilot can send to airline staff
+    void Report_Click(object s, RoutedEventArgs e)
+    {
+        string host = "(not signed in)";
+        try { host = new Uri(Site.Text.Trim()).Host; } catch { }
+        string info = string.Join("\r\n", new[]
+        {
+            $"{Branding.Current.Name} ACARS, WingACARS {AppInfo.Version}",
+            $"Saved (UTC): {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}",
+            $"Windows: {Environment.OSVersion}",
+            $".NET: {Environment.Version}",
+            $"Website: {host}",
+            $"Screen: {uiState}, theme: {(Branding.IsLight ? "light" : "dark")}, demo: {demo}",
+            $"Flight in progress: {(flight != null ? flight.Phase : "none")}",
+            Branding.Error ?? "Branding: ok",
+        });
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = $"{Branding.Current.Name}-problem-report-{DateTime.Now:yyyyMMdd-HHmmss}",
+            DefaultExt = ".zip",
+            Filter = "Zip file (*.zip)|*.zip",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            ProblemReport.Create(dlg.FileName, Log.Folder, flight != null ? Flight.JournalPath : null, info);
+            Log.Write("Problem report saved: " + dlg.FileName);
+            Status.Text = "Report saved. Send that file to your airline's staff.";
+            System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{dlg.FileName}\"");
+        }
+        catch (Exception ex)
+        {
+            Log.Write("ERROR saving report: " + ex);
+            Status.Text = "Could not save the report: " + ex.Message;
+        }
     }
 
     void ForgetKey_Click(object s, RoutedEventArgs e)

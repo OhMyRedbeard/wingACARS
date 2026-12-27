@@ -28,7 +28,14 @@ Use **Cancel flight** to abandon a flight that you don't want recorded.
 - **The app closed or crashed mid-flight:** reopen it and click **Connect**. When asked, choose **Yes** to resume.
 - **Website unreachable:** keep flying. Reports are kept and sent when the connection returns.
 - **"Simulator not found":** make sure FSUIPC7 or XPUIPC is running and the sim has finished loading.
-- **Still stuck:** click **Open log folder** and send your airline's staff the newest log file. The log never contains your API key.
+- **Still stuck:** open the settings menu (the gear) and choose **Save problem report**. Send the zip it makes to your airline's staff. It never contains your API key.
+
+## If the sim crashes or a flight goes wrong
+
+- **Hold flight** (under the live numbers) freezes the flight. Load a saved flight in the simulator, then press **Resume flight**. WingACARS finds where on your flight that save fits and takes the time, distance and fuel back to that point.
+- If you stop more than 15 nm from your destination, or a touchdown looks like a crash, WingACARS asks whether the flight is over. Answer **No** to put it on hold.
+- Flight marked Arrived by mistake? Press **This isn't the end** on the Arrived screen.
+- Holds and rollbacks are noted on the PIREP so your staff can see what happened.
 
 ## Settings
 

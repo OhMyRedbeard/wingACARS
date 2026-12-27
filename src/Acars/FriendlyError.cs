@@ -23,6 +23,8 @@ public static class FriendlyError
                 return "The website took too long to answer. Check your connection and try again.";
             case HttpRequestException h:
                 return FromHttp(h);
+            case InvalidOperationException when ex.Message.Contains("cannot be converted"):
+                return "The website sent data in a form WingACARS didn't expect. Save a problem report from the settings menu and send it to your staff.";
             default:
                 return ex.Message;
         }

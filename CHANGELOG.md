@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.1
+- Fix: Start flight failed on websites that send ids as text instead of numbers ("cannot be converted to Int32"). Ids are now read either way, and a data problem gets a clearer message.
+
+## 0.6.0
+- Flight safety net. If you stop far from your destination (over 15 nm) or the touchdown looks like a crash (harder than -1,500 fpm), the app asks whether the flight is really over instead of marking it Arrived.
+- **Hold flight** freezes tracking, keeps the PIREP alive on the website, and survives an app restart. After loading a saved flight in the sim, **Resume flight** finds the matching point on your flight and rolls the time, distance and fuel back to it, so nothing is counted twice.
+- The Arrived screen has a "This isn't the end" button, so a flight marked Arrived by mistake is no longer lost.
+- Holds, rollbacks and confirmed far or hard stops are written into the PIREP's notes for your staff.
+
+## 0.5.1
+- "Save problem report..." in the settings menu: bundles the newest logs, the saved flight state and basic details into one zip to send to airline staff. It never includes the saved API key.
+
 ## 0.5.0
 - Settings menu (the gear in the header): light theme, demo flight, open the log folder, forget the saved API key, about.
 - A light theme, remembered between runs. Airlines can set its colours in `branding.json` (`lightColors`).

@@ -31,6 +31,7 @@ public class ReplayTests
             prev = r.T;
             double before = f.Seconds;
             if (f.Update(r.Tel, dt)) phases.Add(f.Phase);
+            if (f.ReviewReason != null) { f.ConfirmReview(); phases.Add("Arrived"); }   // these recorded flights really ended
             each?.Invoke(r, before, f.Seconds);
         }
         return f;
